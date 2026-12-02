@@ -41,18 +41,8 @@ namespace BLML.Phase1Foundation.Parser
             { "Hour", args => $"({args[0]}).Hour" },
             { "Minute", args => $"({args[0]}).Minute" },
             { "Second", args => $"({args[0]}).Second" },
-            { "DateDiff", args => args[0].Trim('"').ToLower() switch {
-                "d" => $"({args[2]} - {args[1]}).Days",
-                "m" => $"(({args[2]} - {args[1]}).Days) / 30",
-                "y" => $"(({args[2]} - {args[1]}).Days) / 365",
-                _ => $"// TODO: Unsupported DateDiff interval: {args[0]}"
-            }},
-            { "DateAdd", args => args[0].Trim('"').ToLower() switch {
-                "d" => $"{args[2]}.AddDays({args[1]})",
-                "m" => $"{args[2]}.AddMonths({args[1]})",
-                "y" => $"{args[2]}.AddYears({args[1]})",
-                _ => $"// TODO: Unsupported DateAdd interval: {args[0]}"
-            }},
+            { "DateDiff", args => GenerateDateDiff(args) },
+            { "DateAdd", args => GenerateDateAdd(args) },
             { "Weekday", args => $"(int)({args[0]}).DayOfWeek + 1" },
             // Late-bound COM creation - the safe default conversion target for any
             // registered ProgID without first running tlbimp (see
@@ -60,6 +50,54 @@ namespace BLML.Phase1Foundation.Parser
             // path, used when an interop assembly has already been generated).
             { "CreateObject", args => $"System.Activator.CreateInstance(System.Type.GetTypeFromProgID({args[0]}))" }
         };
+
+        // VB6 DateDiff(interval, date1, date2) counts the interval boundaries crossed
+        // between the two dates (e.g. DateDiff("yyyy", #12/31/1999#, #1/1/2000#) = 1,
+        // DateDiff("h", #10:59#, #11:00#) = 1), so the generated code compares
+        // truncated calendar/clock parts instead of dividing an elapsed TimeSpan.
+        // Note that "y" (day of year) behaves like "d", not like "yyyy".
+        private static string GenerateDateDiff(string[] args)
+        {
+            var date1 = $"({args[1]})";
+            var date2 = $"({args[2]})";
+            return args[0].Trim('"').ToLowerInvariant() switch
+            {
+                "yyyy" => $"({date2}.Year - {date1}.Year)",
+                "q" => $"(({date2}.Year - {date1}.Year) * 4 + ({date2}.Month - 1) / 3 - ({date1}.Month - 1) / 3)",
+                "m" => $"(({date2}.Year - {date1}.Year) * 12 + {date2}.Month - {date1}.Month)",
+                "y" or "d" => TicksBoundaryDiff(date1, date2, "TimeSpan.TicksPerDay"),
+                // "w" counts whole weeks between the dates.
+                "w" => $"({TicksBoundaryDiff(date1, date2, "TimeSpan.TicksPerDay")} / 7)",
+                // "ww" counts calendar weeks, i.e. Sundays crossed (vbSunday is the default first day of week).
+                "ww" => $"(({date2}.Date.AddDays(-(int){date2}.DayOfWeek) - {date1}.Date.AddDays(-(int){date1}.DayOfWeek)).Days / 7)",
+                "h" => TicksBoundaryDiff(date1, date2, "TimeSpan.TicksPerHour"),
+                "n" => TicksBoundaryDiff(date1, date2, "TimeSpan.TicksPerMinute"),
+                "s" => TicksBoundaryDiff(date1, date2, "TimeSpan.TicksPerSecond"),
+                _ => $"// TODO: Unsupported DateDiff interval: {args[0]}"
+            };
+        }
+
+        private static string TicksBoundaryDiff(string date1, string date2, string ticksPerUnit) =>
+            $"({date2}.Ticks / {ticksPerUnit} - {date1}.Ticks / {ticksPerUnit})";
+
+        private static string GenerateDateAdd(string[] args)
+        {
+            var number = args[1];
+            var date = $"({args[2]})";
+            return args[0].Trim('"').ToLowerInvariant() switch
+            {
+                "yyyy" => $"{date}.AddYears({number})",
+                "q" => $"{date}.AddMonths(3 * ({number}))",
+                "m" => $"{date}.AddMonths({number})",
+                // "y" (day of year) and "w" (weekday) both add days in VB6.
+                "y" or "d" or "w" => $"{date}.AddDays({number})",
+                "ww" => $"{date}.AddDays(7 * ({number}))",
+                "h" => $"{date}.AddHours({number})",
+                "n" => $"{date}.AddMinutes({number})",
+                "s" => $"{date}.AddSeconds({number})",
+                _ => $"// TODO: Unsupported DateAdd interval: {args[0]}"
+            };
+        }
 
         public static bool IsBuiltInFunction(string name)
         {
