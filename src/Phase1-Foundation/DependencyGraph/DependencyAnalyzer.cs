@@ -111,7 +111,7 @@ namespace BLML.Phase1Foundation.DependencyGraph
         private static readonly Regex VariableStatement = new Regex(@"^(Public|Global)\s+(?!Event\b|Implements\b)(.+)$", RegexOptions.IgnoreCase);
         private static readonly Regex LeadingName = new Regex(@"^\s*(?:WithEvents\s+)?(\w+)", RegexOptions.IgnoreCase);
         private static readonly Regex NumericLiteral = new Regex(@"&[HhOo][0-9A-Fa-f]+&?|\b\d[\w.]*", RegexOptions.None);
-        private static readonly Regex Identifier = new Regex(@"[A-Za-z_]\w*", RegexOptions.None);
+        private static readonly Regex Identifier = new Regex(@"[\p{L}_]\w*", RegexOptions.None);
 
         /// <summary>
         /// Fills DependsOn by scanning component sources. Component A depends on B when A's
