@@ -61,6 +61,8 @@ The current `Phase1-Foundation` folder contains the core infrastructure for the 
 
 - contain active helper layers for semantic analysis and project understanding
 - provide groundwork for later whole-project conversion and optimization work
+- `DependencyAnalyzer.BuildDependencyGraph(project, projectDirectory)` reads each form, module, class and user control and fills `DependsOn` with the components it uses (type and component names, user controls placed on forms, and public members of `.bas` modules); the scan is token based and does not resolve local variables that shadow a public name
+- `Metadata_GetTopologicalSort` returns dependencies before the components that use them (empty when there is a cycle); `DetectCircularDependencies` reports the cycles
 
 ## What is left to do
 
