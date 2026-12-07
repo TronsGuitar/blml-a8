@@ -17,6 +17,53 @@ namespace BLML.Tests
             Assert.True(tokens.Any(t => t.Type.Equals(TokenType.Identifier) && t.Value == "Integer"), "Expected identifier token 'Integer'.");
         }
 
+        [Theory]
+        [InlineData("Remaining = 5", "Remaining")]
+        [InlineData("RemoveItem 2", "RemoveItem")]
+        [InlineData("x = Remark", "Remark")]
+        [InlineData("lst.RemoveItem 0", "RemoveItem")]
+        public void Lexer_ShouldNotTreatIdentifierStartingWithRemAsComment(string code, string identifier)
+        {
+            var lexer = new VB6Lexer();
+            var tokens = lexer.Tokenize(code);
+
+            Assert.DoesNotContain(tokens, t => t.Type == TokenType.Comment);
+            Assert.Contains(tokens, t => t.Type == TokenType.Identifier && t.Value == identifier);
+        }
+
+        [Theory]
+        [InlineData("Rem a comment", " a comment")]
+        [InlineData("REM a comment", " a comment")]
+        [InlineData("rem a comment", " a comment")]
+        [InlineData("Rem", "")]
+        [InlineData("Rem\nx = 1", "")]
+        [InlineData("x = 1: Rem a comment", " a comment")]
+        public void Lexer_ShouldTreatRemKeywordAsComment(string code, string expectedComment)
+        {
+            var lexer = new VB6Lexer();
+            var tokens = lexer.Tokenize(code);
+
+            var comment = Assert.Single(tokens, t => t.Type == TokenType.Comment);
+            Assert.Equal(expectedComment, comment.Value);
+        }
+
+        [Fact]
+        public void Parser_ShouldKeepStatementsUsingIdentifiersStartingWithRem()
+        {
+            var parser = new VB6Parser();
+            var code = @"
+Sub Countdown()
+    Dim Remaining
+    Remaining = 10
+    Remaining = Remaining - 1
+End Sub";
+            var result = parser.TranspileFile(code);
+
+            Assert.Empty(result.Errors);
+            Assert.Contains("Remaining = 10", result.CSharpCode);
+            Assert.Contains("Remaining = Remaining - 1", result.CSharpCode);
+        }
+
         [Fact]
         public void Parser_ShouldParseBasicSub()
         {

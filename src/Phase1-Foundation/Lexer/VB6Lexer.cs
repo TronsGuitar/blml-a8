@@ -74,8 +74,7 @@ namespace BLML.Phase1Foundation.Lexer
                 }
 
                 // Handle comments
-                if (current == '\'' || (current == 'R' && index + 2 < code.Length &&
-                    code.Substring(index, 3).Equals("REM", StringComparison.OrdinalIgnoreCase)))
+                if (current == '\'' || IsRemComment(code, index))
                 {
                     var comment = ParseComment(code, ref index, ref line, ref column);
                     tokens.Add(new VB6Token
@@ -162,6 +161,17 @@ namespace BLML.Phase1Foundation.Lexer
             }
 
             return tokens;
+        }
+
+        // Rem only starts a comment as a whole word; identifiers such as Remaining or RemoveItem do not.
+        private static bool IsRemComment(string code, int index)
+        {
+            if (index + 3 > code.Length ||
+                string.Compare(code, index, "REM", 0, 3, StringComparison.OrdinalIgnoreCase) != 0)
+                return false;
+
+            int after = index + 3;
+            return after == code.Length || !(char.IsLetterOrDigit(code[after]) || code[after] == '_');
         }
 
         private string ParseComment(string code, ref int index, ref int line, ref int column)
