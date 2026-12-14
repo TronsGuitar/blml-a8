@@ -102,7 +102,6 @@ namespace BLML.Phase1Foundation.DependencyGraph
         private static readonly Regex DesignerControl = new Regex(@"^\s*Begin\s+\w+\.(\w+)\s", RegexOptions.IgnoreCase);
         private static readonly Regex ProcedureStart = new Regex(@"^(?:(Public|Private|Friend|Global)\s+)?(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)", RegexOptions.IgnoreCase);
         private static readonly Regex ProcedureEnd = new Regex(@"^End\s+(?:Sub|Function|Property)\b", RegexOptions.IgnoreCase);
-        private static readonly Regex SingleLineProcedureEnd = new Regex(@":\s*End\s+(?:Sub|Function|Property)\s*$", RegexOptions.IgnoreCase);
         private static readonly Regex DeclareStatement = new Regex(@"^(?:(Public|Private)\s+)?Declare\s+(?:PtrSafe\s+)?(?:Sub|Function)\s+(\w+)", RegexOptions.IgnoreCase);
         private static readonly Regex EnumStart = new Regex(@"^(?:(Public|Private)\s+)?Enum\s+(\w+)", RegexOptions.IgnoreCase);
         private static readonly Regex TypeStart = new Regex(@"^(?:(Public|Private)\s+)?Type\s+(\w+)", RegexOptions.IgnoreCase);
@@ -212,16 +211,33 @@ namespace BLML.Phase1Foundation.DependencyGraph
                     continue;
                 }
                 logical.Append(line);
-                var statement = logical.ToString().Trim();
+                AddStatements(source.CodeLines, logical.ToString());
                 logical.Clear();
-                if (statement.Length == 0 || statement.StartsWith("Attribute ", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                source.CodeLines.Add(statement);
             }
             if (logical.Length > 0)
-                source.CodeLines.Add(logical.ToString().Trim());
+                AddStatements(source.CodeLines, logical.ToString());
 
             return source;
+        }
+
+        /// <summary>
+        /// Adds each ":"-separated statement of a logical line on its own, so that
+        /// "Public a As Long: Public b As Long" yields both declarations. String contents and
+        /// comments are already stripped; ":=" (named arguments) is not a separator.
+        /// </summary>
+        private static void AddStatements(List<string> codeLines, string logicalLine)
+        {
+            int start = 0;
+            for (int i = 0; i <= logicalLine.Length; i++)
+            {
+                if (i < logicalLine.Length && (logicalLine[i] != ':' || (i + 1 < logicalLine.Length && logicalLine[i + 1] == '=')))
+                    continue;
+                var statement = logicalLine.Substring(start, i - start).Trim();
+                start = i + 1;
+                if (statement.Length == 0 || statement.StartsWith("Attribute ", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                codeLines.Add(statement);
+            }
         }
 
         /// <summary>Replaces string literal contents with spaces and drops ' / Rem comments.</summary>
@@ -334,8 +350,7 @@ namespace BLML.Phase1Foundation.DependencyGraph
                 }
                 if ((match = ProcedureStart.Match(line)).Success)
                 {
-                    // "Sub Foo(): End Sub" opens and closes on one line.
-                    inProcedure = !SingleLineProcedureEnd.IsMatch(line);
+                    inProcedure = true;
                     var modifier = match.Groups[1].Value;
                     if (isStandardModule && !IsPrivate(modifier) && !modifier.Equals("Friend", StringComparison.OrdinalIgnoreCase))
                         yield return match.Groups[2].Value;

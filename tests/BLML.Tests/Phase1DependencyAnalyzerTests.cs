@@ -182,6 +182,45 @@ public class Phase1DependencyAnalyzerTests
         Assert.Empty(analyzer.Metadata_GetTopologicalSort(graph));
     }
 
+    // ":" separates statements on one line, including in a module's declarations section,
+    // so every statement after the first one must be scanned too.
+    [Theory]
+    [InlineData("Public first As Long: Public second As Long", "second")]
+    [InlineData("Private hidden As Long: Public second As Long", "second")]
+    [InlineData("Public Const FIRST_C = 1: Global Const SECOND_C = 2", "SECOND_C")]
+    [InlineData("Public Sub First(): End Sub: Public Sub Second(): End Sub", "Second")]
+    [InlineData("Public first As Long:Public second As Long ' both are public", "second")]
+    public void ColonSeparatedPublicDeclarations_SecondMemberCreatesDependency(string declarations, string usedMember)
+    {
+        var folder = CreateTempFolder();
+        File.WriteAllText(Path.Combine(folder, "Module1.bas"), $"Attribute VB_Name = \"Module1\"\nOption Explicit\n{declarations}\n");
+        // Module2 references only the member from the second statement.
+        File.WriteAllText(Path.Combine(folder, "Module2.bas"), $"Attribute VB_Name = \"Module2\"\nOption Explicit\nPublic Sub TestDependency()\n    {usedMember}\nEnd Sub\n");
+        var project = new VB6Project();
+        project.Modules.Add("Module1.bas");
+        project.Modules.Add("Module2.bas");
+
+        var graph = new DependencyAnalyzer().BuildDependencyGraph(project, folder);
+
+        Assert.Equal(new[] { "Module1" }, graph["Module2"].DependsOn);
+        Assert.Empty(graph["Module1"].DependsOn);
+    }
+
+    [Fact]
+    public void ColonSeparatedPrivateDeclaration_AfterPublicOne_StaysPrivate()
+    {
+        var folder = CreateTempFolder();
+        File.WriteAllText(Path.Combine(folder, "Module1.bas"), "Attribute VB_Name = \"Module1\"\nPublic first As Long: Private second As Long\n");
+        File.WriteAllText(Path.Combine(folder, "Module2.bas"), "Attribute VB_Name = \"Module2\"\nPublic Sub TestDependency()\n    second = 20\nEnd Sub\n");
+        var project = new VB6Project();
+        project.Modules.Add("Module1.bas");
+        project.Modules.Add("Module2.bas");
+
+        var graph = new DependencyAnalyzer().BuildDependencyGraph(project, folder);
+
+        Assert.Empty(graph["Module2"].DependsOn);
+    }
+
     private static VB6Project CreateProject()
     {
         var project = new VB6Project { Name = "Demo" };
