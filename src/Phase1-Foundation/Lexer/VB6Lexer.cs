@@ -38,7 +38,7 @@ namespace BLML.Phase1Foundation.Lexer
             "Is", "Let", "Like", "Lock", "Loop", "Me", "Mod", "New",
             "Next", "Not", "Nothing", "Null", "On", "Option", "Optional", "Or",
             "ParamArray", "Private", "Property", "Public", "RaiseEvent",
-            "ReDim", "REM", "Resume", "Return", "Seek", "Select", "Set", "Static",
+            "ReDim", "Resume", "Return", "Seek", "Select", "Set", "Static",
             "Step", "Stop", "Sub", "Then", "To", "True", "Type",
             "Unload", "Until", "Variant", "Wend", "While", "With", "WithEvents",
             "Write", "Xor", "Eqv", "Imp"
@@ -74,8 +74,7 @@ namespace BLML.Phase1Foundation.Lexer
                 }
 
                 // Handle comments
-                if (current == '\'' || (current == 'R' && index + 2 < code.Length &&
-                    code.Substring(index, 3).Equals("REM", StringComparison.OrdinalIgnoreCase)))
+                if (current == '\'' || IsRemComment(code, index))
                 {
                     var comment = ParseComment(code, ref index, ref line, ref column);
                     tokens.Add(new VB6Token
@@ -162,6 +161,21 @@ namespace BLML.Phase1Foundation.Lexer
             }
 
             return tokens;
+        }
+
+        // Rem only starts a comment as a whole word; identifiers such as Remaining or RemoveItem do not.
+        private static bool IsRemComment(string code, int index)
+        {
+            // In items!rem, the collection key is an identifier even though it spells Rem.
+            if (index > 0 && code[index - 1] == '!')
+                return false;
+
+            if (index + 3 > code.Length ||
+                string.Compare(code, index, "REM", 0, 3, StringComparison.OrdinalIgnoreCase) != 0)
+                return false;
+
+            int after = index + 3;
+            return after == code.Length || !(char.IsLetterOrDigit(code[after]) || code[after] == '_');
         }
 
         private string ParseComment(string code, ref int index, ref int line, ref int column)
