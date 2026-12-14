@@ -38,7 +38,7 @@ namespace BLML.Phase1Foundation.Lexer
             "Is", "Let", "Like", "Lock", "Loop", "Me", "Mod", "New",
             "Next", "Not", "Nothing", "Null", "On", "Option", "Optional", "Or",
             "ParamArray", "Private", "Property", "Public", "RaiseEvent",
-            "ReDim", "REM", "Resume", "Return", "Seek", "Select", "Set", "Static",
+            "ReDim", "Resume", "Return", "Seek", "Select", "Set", "Static",
             "Step", "Stop", "Sub", "Then", "To", "True", "Type",
             "Unload", "Until", "Variant", "Wend", "While", "With", "WithEvents",
             "Write", "Xor", "Eqv", "Imp"
@@ -166,6 +166,10 @@ namespace BLML.Phase1Foundation.Lexer
         // Rem only starts a comment as a whole word; identifiers such as Remaining or RemoveItem do not.
         private static bool IsRemComment(string code, int index)
         {
+            // In items!rem, the collection key is an identifier even though it spells Rem.
+            if (index > 0 && code[index - 1] == '!')
+                return false;
+
             if (index + 3 > code.Length ||
                 string.Compare(code, index, "REM", 0, 3, StringComparison.OrdinalIgnoreCase) != 0)
                 return false;

@@ -32,6 +32,41 @@ namespace BLML.Tests
         }
 
         [Theory]
+        [InlineData("rem")]
+        [InlineData("Rem")]
+        [InlineData("REM")]
+        public void Lexer_ShouldKeepRemCollectionKeyAndFollowingExpression(string key)
+        {
+            var tokens = new VB6Lexer().Tokenize($"x = items!{key} + 1");
+
+            Assert.Equal(new[] { "x", "=", "items", "!", key, "+", "1" },
+                tokens.Select(t => t.Value));
+            Assert.Equal(TokenType.Identifier, tokens[4].Type);
+            Assert.DoesNotContain(tokens, t => t.Type == TokenType.Comment);
+        }
+
+        [Fact]
+        public void Lexer_ShouldKeepStatementAfterRemCollectionKey()
+        {
+            var tokens = new VB6Lexer().Tokenize("x = items!rem: y = 2");
+
+            Assert.Equal(new[] { "x", "=", "items", "!", "rem", ":", "y", "=", "2" },
+                tokens.Select(t => t.Value));
+            Assert.Equal(TokenType.Identifier, tokens[4].Type);
+            Assert.DoesNotContain(tokens, t => t.Type == TokenType.Comment);
+        }
+
+        [Fact]
+        public void Lexer_ShouldDistinguishRemCollectionKeyFromTrailingComment()
+        {
+            var tokens = new VB6Lexer().Tokenize("x = items!rem: Rem keep this comment");
+
+            Assert.Contains(tokens, t => t.Type == TokenType.Identifier && t.Value == "rem");
+            var comment = Assert.Single(tokens, t => t.Type == TokenType.Comment);
+            Assert.Equal(" keep this comment", comment.Value);
+        }
+
+        [Theory]
         [InlineData("Rem a comment", " a comment")]
         [InlineData("REM a comment", " a comment")]
         [InlineData("rem a comment", " a comment")]
