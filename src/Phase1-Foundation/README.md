@@ -29,6 +29,7 @@ The current `Phase1-Foundation` folder contains the core infrastructure for the 
 ### `src/Phase1-Foundation/Lexer/VB6Lexer.cs`
 
 - tokenizes core VB6 source input for the active parser pipeline
+- skips ` _` line continuations, so a statement split over several lines is tokenized as one statement
 - works with the current keyword model in `VB6Keywords.cs`
 
 ### `src/Phase1-Foundation/Parser/VB6Parser.cs`
