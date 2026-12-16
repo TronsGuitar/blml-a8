@@ -82,6 +82,50 @@ namespace BLML.Tests
             Assert.Equal(expectedComment, comment.Value);
         }
 
+        [Theory]
+        [InlineData("x = 1 + _\n    2")]
+        [InlineData("x = 1 + _\r\n    2")]
+        [InlineData("x = 1 + _   \n    2")]
+        [InlineData("x = 1 +\t_\n    2")]
+        public void Lexer_ShouldSkipLineContinuation(string code)
+        {
+            var tokens = new VB6Lexer().Tokenize(code);
+
+            Assert.Equal(new[] { "x", "=", "1", "+", "2" }, tokens.Select(t => t.Value));
+        }
+
+        [Theory]
+        [InlineData("my_var = 1", "my_var")]
+        [InlineData("x = a_\ny = 2", "a_")]
+        [InlineData("x = _total", "_total")]
+        public void Lexer_ShouldKeepUnderscoreThatIsNotALineContinuation(string code, string identifier)
+        {
+            var tokens = new VB6Lexer().Tokenize(code);
+
+            Assert.Contains(tokens, t => t.Type == TokenType.Identifier && t.Value == identifier);
+        }
+
+        [Fact]
+        public void Parser_ShouldJoinLinesEndingWithLineContinuation()
+        {
+            var parser = new VB6Parser();
+            var code = @"
+Public Function Add(ByVal a As Long, _
+                    ByVal b As Long) As Long
+    Dim s As String
+    s = ""Hello "" & _
+        ""World""
+    Add = a + _
+          b
+End Function";
+            var result = parser.TranspileFile(code);
+
+            Assert.Empty(result.Errors);
+            Assert.Contains("Add(long a, long b)", result.CSharpCode);
+            Assert.Contains("s = \"Hello \" + \"World\";", result.CSharpCode);
+            Assert.Contains("Add = a + b;", result.CSharpCode);
+        }
+
         [Fact]
         public void Parser_ShouldKeepStatementsUsingIdentifiersStartingWithRem()
         {

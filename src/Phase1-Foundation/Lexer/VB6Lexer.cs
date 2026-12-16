@@ -116,6 +116,14 @@ namespace BLML.Phase1Foundation.Lexer
                     continue;
                 }
 
+                // A " _" at the end of a line continues the statement on the next line
+                if (IsLineContinuation(code, index))
+                {
+                    index++;
+                    column++;
+                    continue;
+                }
+
                 // Handle identifiers and keywords
                 if (char.IsLetter(current) || current == '_')
                 {
@@ -176,6 +184,19 @@ namespace BLML.Phase1Foundation.Lexer
 
             int after = index + 3;
             return after == code.Length || !(char.IsLetterOrDigit(code[after]) || code[after] == '_');
+        }
+
+        // VB6 needs whitespace before the underscore and nothing but whitespace after it on the line.
+        private static bool IsLineContinuation(string code, int index)
+        {
+            if (code[index] != '_' || (index > 0 && !char.IsWhiteSpace(code[index - 1])))
+                return false;
+
+            int next = index + 1;
+            while (next < code.Length && code[next] != '\n' && char.IsWhiteSpace(code[next]))
+                next++;
+
+            return next == code.Length || code[next] == '\n';
         }
 
         private string ParseComment(string code, ref int index, ref int line, ref int column)
